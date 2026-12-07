@@ -6,7 +6,7 @@ name: release-please-develop
 # openfga/.github/.github/workflows/release-please-prerelease.yml. The common
 # logic lives there so every SDK can onboard by copying just this file.
 #
-# It is completely separate from release-please.yml (the stable main flow):
+# It is completely separate from release-please.yaml (the stable main flow):
 #   * targets the long-lived `develop` branch
 #   * only ever cuts pre-release versions (alpha/beta/rc) — enforced by the
 #     reusable workflow. Stable releases must go through main.
@@ -38,7 +38,7 @@ jobs:
     if: |
       github.event_name == 'workflow_dispatch' ||
       startsWith(github.event.head_commit.message, 'release:')
-    uses: openfga/.github/.github/workflows/release-please-prerelease.yml@main
+    uses: openfga/.github/.github/workflows/release-please-prerelease.yml@835baf31562809ad9eb884c73efc5b79318f700f # pin@main
     with:
       trigger-event:   ${{ github.event_name }}
       release-version: ${{ inputs.release-version || '' }}
