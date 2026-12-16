@@ -33,8 +33,7 @@
   ],
   "author": "OpenFGA",
   "dependencies": {
-    "@openfga/syntax-transformer": "^0.2.0",
-    "antlr4": "^4.13.2"
+    "@openfga/syntax-transformer": "^0.2.4"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

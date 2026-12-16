@@ -1,25 +1,14 @@
+import type { transformer } from "@openfga/syntax-transformer";
+
 /** Character offsets into a model source. `end` is exclusive. */
-export interface Span {
-  start: number;
-  end: number;
-}
+export type Span = transformer.SymbolSpan;
 
-export type DeclarationKind = "type" | "relation" | "condition" | "conditionParam";
+export type DeclarationKind = transformer.SymbolKind;
 
-export interface SymbolDeclaration {
-  kind: DeclarationKind;
-  name: string;
-  /** Type that declares a relation, or condition that declares a parameter. */
-  owner?: string;
-  /** Module the declaration belongs to, for modular models. */
-  module?: string;
-  /** Whether a type is declared with `extend type`. */
-  extension?: boolean;
-  /** Span of the declared name. */
-  nameSpan: Span;
-  /** Span of the whole declaration, e.g. `define viewer: [user] or owner`. */
-  span: Span;
-}
+export type SymbolDeclaration = transformer.SymbolDeclaration;
+
+/** A name in the model that refers to a declaration. Can be passed to `findDeclarations` as a query. */
+export type SymbolReference = transformer.SymbolReference;
 
 export type SymbolQuery =
   | {
@@ -43,16 +32,6 @@ export type SymbolQuery =
       /** Only match parameters of this condition. */
       condition?: string;
     };
-
-/** A name in the model that refers to a declaration. Can be passed to `findDeclarations` as a query. */
-export type SymbolReference = Exclude<SymbolQuery, { kind: "conditionParam" }> & {
-  /** Span of the referencing name. */
-  span: Span;
-  /** Type definition the reference appears in. */
-  enclosingType: string;
-  /** Module the enclosing type belongs to, for modular models. */
-  module?: string;
-};
 
 export interface SymbolLookupOptions {
   /** Also match when the offset is right after the last character of a name, e.g. a cursor placed after it. */
