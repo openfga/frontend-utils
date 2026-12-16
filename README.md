@@ -63,6 +63,7 @@ npm install --save @openfga/frontend-utils
 - Diagnostics (for Monaco and VS Code)
 - Snippets (for Monaco and VS Code)
 - Hover suggestions (for Monaco and VS Code)
+- Symbol lookup for go to definition and hover (types, relations, and conditions, including across modules)
 
 ## Usage
 
