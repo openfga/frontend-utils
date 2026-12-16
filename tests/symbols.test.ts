@@ -78,6 +78,27 @@ describe("symbols", () => {
     const end = offsetAt(model, 5, "user", "user".length);
     expect(getReferenceAt(model, end)).toBeUndefined();
     expect(getReferenceAt(model, end, { inclusiveEnd: true })).toMatchObject({ kind: "type", name: "user" });
+
+    const declarationEnd = offsetAt(model, 5, "member:", "member".length);
+    expect(getDeclarationAt(model, declarationEnd)).toBeUndefined();
+    expect(getDeclarationAt(model, declarationEnd, { inclusiveEnd: true })).toMatchObject({ name: "member" });
+  });
+
+  it("resolves a reference that ends the source", () => {
+    const source = [
+      "model",
+      "  schema 1.1",
+      "type user",
+      "type doc",
+      "  relations",
+      "    define viewer: [user]",
+      "    define last: viewer",
+    ].join("\n");
+    expect(getReferenceAt(source, source.length, { inclusiveEnd: true })).toMatchObject({
+      kind: "relation",
+      name: "viewer",
+      type: "doc",
+    });
   });
 
   it("returns the declaration at a name", () => {
@@ -97,6 +118,9 @@ describe("symbols", () => {
       const { declaration } = findDeclarations([model], query).matches[0];
       return model.slice(declaration.span.start, declaration.span.end);
     };
+    expect(span({ kind: "type", name: "team" })).toBe(
+      ["type team", "  relations", "    define member: [user]", "    define viewer: [user]"].join("\n"),
+    );
     expect(span({ kind: "relation", type: "document", name: "can_create" })).toBe(
       "define can_create: can_delete or viewer from parent",
     );
@@ -266,10 +290,62 @@ describe("symbols", () => {
       const lookup = findDeclarations([confluence], { kind: "type", name: "organization" });
       expect(lookup.complete).toBe(false);
       expect(lookup.matches.map(({ declaration }) => locate(confluence, declaration))).toEqual([[2, "organization"]]);
+      const { span } = lookup.matches[0].declaration;
+      expect(confluence.slice(span.start, span.end)).toBe(
+        ["extend type organization", "  relations", "    define can_create_page: member"].join("\n"),
+      );
       expect(findDeclarations([confluence], { kind: "type", name: "organization", excludeExtensions: true })).toEqual({
         matches: [],
         complete: false,
       });
+    });
+
+    it("resolves an `extend type` header only to the base type", () => {
+      const confluence = files["confluence.fga"];
+      const reference = getReferenceAt(confluence, offsetAt(confluence, 2, "organization"));
+      expect(reference).toMatchObject({ kind: "type", name: "organization", excludeExtensions: true });
+      expect(findDeclarations([confluence], reference!)).toEqual({ matches: [], complete: false });
+    });
+
+    it("needs every type behind a tupleset before a `from` lookup is complete", () => {
+      const docs = [
+        "module docs",
+        "",
+        "type folder",
+        "  relations",
+        "    define viewer: [user]",
+        "",
+        "type doc",
+        "  relations",
+        "    define parent: [folder, report]",
+        "    define viewer: viewer from parent",
+        "    define owner_viewer: viewer from owner",
+      ].join("\n");
+      const reports = [
+        "module reports",
+        "",
+        "extend type doc",
+        "  relations",
+        "    define owner: [report]",
+        "",
+        "type report",
+        "  relations",
+        "    define viewer: [user]",
+      ].join("\n");
+      const lookup = (line: number, sources: string[]) =>
+        findDeclarations(sources, getReferenceAt(docs, offsetAt(docs, line, ": viewer", 3))!);
+      const owners = ({ matches }: ReturnType<typeof lookup>) => matches.map(({ declaration }) => declaration.owner);
+
+      // `report`, one of the tupleset's types, is declared in the other file.
+      expect(lookup(9, [docs]).complete).toBe(false);
+      expect(owners(lookup(9, [docs]))).toEqual(["folder"]);
+      expect(lookup(9, [docs, reports]).complete).toBe(true);
+      expect(owners(lookup(9, [docs, reports]))).toEqual(["folder", "report"]);
+
+      // The tupleset `owner` itself is declared in the other file.
+      expect(lookup(10, [docs])).toEqual({ matches: [], complete: false });
+      expect(lookup(10, [docs, reports]).complete).toBe(true);
+      expect(owners(lookup(10, [docs, reports]))).toEqual(["report"]);
     });
   });
 
@@ -308,6 +384,21 @@ describe("symbols", () => {
       expect(
         findDeclarations([source], { kind: "conditionParam", name: "max_hour", condition: "non_expired_grant" }),
       ).toEqual({ matches: [], complete: false });
+    });
+
+    it("never reports an unscoped parameter lookup as complete", () => {
+      const query = { kind: "conditionParam", name: "current_time" } as const;
+      expect(findDeclarations([source], query).complete).toBe(false);
+      expect(findDeclarations([source], { ...query, condition: "within_hours" }).complete).toBe(true);
+    });
+
+    it("tags conditions in module files with their module", () => {
+      const moduleSource = ["module billing", "", ...source.split("\n").slice(2)].join("\n");
+      expect(getDeclarationAt(moduleSource, offsetAt(moduleSource, 12, "within_hours"))).toMatchObject({
+        kind: "condition",
+        name: "within_hours",
+        module: "billing",
+      });
     });
 
     it("finds relations by owning type, as referenced from tuples and assertions", () => {

@@ -176,8 +176,16 @@ export function parseTypeBlock(source: string, block: TypeBlock): { type?: Parse
     const name = identifierSpan(context._typeName, offsetDelta);
     if (!name) return;
     const nameSpan = { start: name.start, end: name.end };
+    const headerToken = (context.EXTEND() ?? context.TYPE())?.symbol;
     type = {
-      declaration: { kind: "type", name: name.name, module, extension: block.extension, nameSpan, span: nameSpan },
+      declaration: {
+        kind: "type",
+        name: name.name,
+        module,
+        extension: block.extension,
+        nameSpan,
+        span: declarationSpan(source, headerToken, context.stop ?? undefined, nameSpan, offsetDelta),
+      },
       relations: [],
     };
     if (block.extension) {

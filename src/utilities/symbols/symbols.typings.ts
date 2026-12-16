@@ -70,6 +70,7 @@ export interface DeclarationLookup {
   /**
    * Whether every name the query depends on was found. When `false`, passing more sources
    * (such as the other files of a modular model) may produce more or different matches.
+   * Always `false` for a `conditionParam` query without `condition`.
    */
   complete: boolean;
 }

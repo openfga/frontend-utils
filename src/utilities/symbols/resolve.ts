@@ -151,7 +151,8 @@ export function findDeclarations(sources: readonly string[], query: SymbolQuery)
           .filter(({ name }) => name === query.name)
           .map((declaration) => ({ sourceIndex, declaration })),
       );
-      return { matches, complete: matches.length > 0 };
+      // Without a condition, any other source may declare a parameter with the same name.
+      return { matches, complete: query.condition !== undefined && matches.length > 0 };
     }
   }
 }
